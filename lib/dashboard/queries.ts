@@ -17,6 +17,7 @@ export type SongListItem = {
   genre: string;
   mood: string;
   dropAt: string | null;
+  deliveredAt: string | null;
   playCount: number;
   createdAt: string;
   audioUrl: string | null;
@@ -131,6 +132,7 @@ export async function getSongsList(
         genre,
         mood,
         drop_at,
+        delivered_at,
         play_count,
         created_at,
         recipient_id,
@@ -167,6 +169,7 @@ export async function getSongsList(
       genre: String(s.genre),
       mood: String(s.mood),
       dropAt: asString(s.drop_at),
+      deliveredAt: asString(s.delivered_at),
       playCount: asNumber(s.play_count) ?? 0,
       createdAt: String(s.created_at),
       audioUrl: asString(s.audio_url),
@@ -306,7 +309,7 @@ export async function getOverviewStats(
       .from("songs")
       .select("id", { count: "exact", head: true })
       .eq("user_id", supabaseUserId)
-      .eq("status", "delivered"),
+      .not("delivered_at", "is", null),
     admin
       .from("songs")
       .select("id", { count: "exact", head: true })
@@ -332,7 +335,7 @@ export async function getOverviewData(
   const [profile, songs, activity, recipients, occasions, nowPlaying] =
     await Promise.all([
       getUserProfile(supabaseUserId),
-      getSongsList(supabaseUserId, { limit: 50 }),
+      getSongsList(supabaseUserId, { limit: 200 }),
       getActivity(supabaseUserId, { limit: 12 }),
       getRecipients(supabaseUserId, { limit: 12 }),
       getUpcomingOccasions(supabaseUserId, { limit: 25 }),
@@ -351,4 +354,3 @@ export async function getOverviewData(
     nowPlaying,
   };
 }
-

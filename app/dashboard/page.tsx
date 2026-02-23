@@ -1,4 +1,3 @@
-import { formatDistanceToNowStrict } from "date-fns";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { QuickActions } from "@/components/dashboard/quick-actions";
@@ -6,10 +5,7 @@ import {
   SongLibrary,
   type DashboardSong,
 } from "@/components/dashboard/song-library";
-import {
-  ActivityFeed,
-  type DashboardActivity,
-} from "@/components/dashboard/activity-feed";
+import { ActivityFeed } from "@/components/dashboard/activity-feed";
 import {
   UpcomingOccasions,
   type UpcomingOccasion,
@@ -19,15 +15,12 @@ import {
   type DashboardRecipient,
 } from "@/components/dashboard/recipients-grid";
 import {
-  NowPlaying,
-  type NowPlayingTrack,
-} from "@/components/dashboard/now-playing";
-import {
   UpcomingDrops,
   type UpcomingDrop,
 } from "@/components/dashboard/upcoming-drops";
 import { requireAuthContext } from "@/lib/auth";
 import { getOverviewData } from "@/lib/dashboard/queries";
+import { buildGroupedActivityItems } from "@/lib/dashboard/activity";
 
 export const runtime = "nodejs";
 
@@ -80,9 +73,14 @@ export default async function DashboardPage() {
 
   const userName = overview.profile.name?.trim() || "there";
 
-  const songsById = new Map(overview.songs.map((s) => [s.id, s]));
+  const songsById = new Map(
+    overview.songs.map((s) => [
+      s.id,
+      { title: s.title, recipientName: s.recipientName },
+    ]),
+  );
 
-  const songs: DashboardSong[] = overview.songs.slice(0, 6).map((s) => ({
+  const songs: DashboardSong[] = overview.songs.map((s) => ({
     id: s.id,
     slug: s.slug,
     title: s.title,
@@ -92,6 +90,7 @@ export default async function DashboardPage() {
     status: s.status,
     coverHue: hueFromId(s.id),
     audioUrl: s.audioUrl,
+    deliveredAt: s.deliveredAt,
   }));
 
   const now = Date.now();
@@ -158,110 +157,56 @@ export default async function DashboardPage() {
     };
   });
 
-  const allowedActivityTypes = new Set<DashboardActivity["type"]>([
-    "first_listen",
-    "lyrics_edited",
-    "song_delivered",
-    "drop_scheduled",
-    "biographer_started",
-  ]);
-
-  const activities: DashboardActivity[] = overview.activity
-    .map((a) => {
-      const when = a.createdAt ? new Date(a.createdAt) : new Date();
-      const timestamp = formatDistanceToNowStrict(when, { addSuffix: true });
-
-      const type = allowedActivityTypes.has(a.type as any)
-        ? (a.type as DashboardActivity["type"])
-        : null;
-
-      if (!type) return null;
-
-      const song = a.songId ? songsById.get(a.songId) : null;
-      const recipientName = song?.recipientName ?? null;
-      const songTitle = song?.title ?? null;
-
-      let description = "Activity";
-      if (type === "first_listen")
-        description = "Someone heard the gift for the first time";
-      if (type === "lyrics_edited") description = "You edited the lyrics";
-      if (type === "song_delivered") description = "Song delivered";
-      if (type === "drop_scheduled") {
-        const dropAt = (a.metadata as any)?.dropAt
-          ? new Date((a.metadata as any).dropAt)
-          : null;
-        description = dropAt
-          ? `Scheduled delivery for ${dropAt.toLocaleDateString("en-US")}`
-          : "Scheduled delivery";
-      }
-      if (type === "biographer_started")
-        description = "Started a biographer session";
-
-      return {
-        id: a.id,
-        type,
-        songTitle,
-        recipientName,
-        timestamp,
-        description,
-      };
-    })
-    .filter(Boolean) as DashboardActivity[];
-
-  const nowPlaying: NowPlayingTrack | null = overview.nowPlaying
-    ? {
-        title: overview.nowPlaying.title,
-        recipientName: overview.nowPlaying.recipientName,
-        genre: overview.nowPlaying.genre
-          ? genreLabel(overview.nowPlaying.genre)
-          : null,
-        audioUrl: overview.nowPlaying.audioUrl,
-      }
-    : null;
+  const activityItems = buildGroupedActivityItems({
+    rows: overview.activity,
+    songsById,
+    maxItems: 5,
+  });
 
   return (
-    <>
+    <div className="min-h-full bg-[#141414]">
       <DashboardHeader
         userName={userName}
         upcomingDrops={overview.stats.upcomingDrops}
       />
 
-      <main className="px-4 py-6 lg:px-8 lg:py-8 space-y-6">
-        {/* Greeting for mobile */}
-        <div className="lg:hidden">
-          <h2 className="text-lg font-bold text-foreground">
+      <main className="px-4 py-5 lg:px-8 lg:py-6">
+        <div className="lg:hidden mb-4">
+          <h2 className="text-lg font-bold text-white">
             Welcome back, {userName}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-[#888]">
             {overview.stats.upcomingDrops} upcoming drops
           </p>
         </div>
 
-        <StatsCards stats={overview.stats} loading={false} />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] items-stretch">
+          <div className="min-w-0 flex flex-col gap-4">
+            <StatsCards stats={overview.stats} loading={false} />
 
-        <section>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Quick Actions
-          </h3>
-          <QuickActions />
-        </section>
+            <section className="space-y-2">
+              <h3 className="text-[13px] uppercase tracking-wider text-[#888]">
+                Quick Actions
+              </h3>
+              <QuickActions />
+            </section>
 
-        <div className="grid gap-6 lg:grid-cols-5">
-          <div className="lg:col-span-3 space-y-6">
-            <NowPlaying track={nowPlaying} />
             <SongLibrary songs={songs} loading={false} />
-          </div>
-          <div className="lg:col-span-2 space-y-6">
-            <ActivityFeed activities={activities} />
-            <UpcomingDrops drops={upcomingDrops} />
-          </div>
-        </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <UpcomingOccasions occasions={upcomingOccasions} />
-          <RecipientsGrid recipients={recipients} />
+            <UpcomingOccasions occasions={upcomingOccasions} />
+          </div>
+
+          <aside className="rounded-xl border border-white/10 bg-[#1c1c1c] overflow-hidden flex flex-col self-stretch">
+            <ActivityFeed
+              items={activityItems}
+              showSeeAll
+              withSeparator
+            />
+            <UpcomingDrops drops={upcomingDrops} withSeparator />
+            <RecipientsGrid recipients={recipients} className="mt-auto" />
+          </aside>
         </div>
       </main>
-    </>
+    </div>
   );
 }

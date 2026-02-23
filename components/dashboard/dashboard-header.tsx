@@ -16,25 +16,24 @@ export function DashboardHeader({
   upcomingDrops: number
 }) {
   return (
-    <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-border">
+    <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-white/10 bg-[#141414]">
       <div>
-        <h2 className="text-xl font-bold text-foreground">Welcome back, {userName}</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 className="text-xl font-bold text-white">Welcome back, {userName}</h2>
+        <p className="text-sm text-[#888]">
           You have {upcomingDrops} upcoming gift {upcomingDrops === 1 ? "drop" : "drops"}
         </p>
       </div>
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
+        <Button variant="ghost" size="icon" className="text-[#888] hover:text-white hover:bg-white/5">
           <Search className="size-4" />
           <span className="sr-only">Search</span>
         </Button>
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground relative">
+        <Button variant="ghost" size="icon" className="text-[#888] hover:text-white hover:bg-white/5">
           <Bell className="size-4" />
-          <span className="absolute top-1.5 right-1.5 size-2 bg-primary rounded-full" />
           <span className="sr-only">Notifications</span>
         </Button>
-        <Avatar className="size-9 border-2 border-primary/20">
-          <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+        <Avatar className="size-9 border border-white/10">
+          <AvatarFallback className="bg-white/10 text-white text-sm font-medium">
             {initials(userName)}
           </AvatarFallback>
         </Avatar>

@@ -1,82 +1,69 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { CalendarDays, Gift, Plus } from "lucide-react"
-import Link from "next/link"
+import Link from "next/link";
 
 export type UpcomingOccasion = {
-  id: string
-  recipientName: string
-  occasionLabel: string
-  dateLabel: string
-  daysUntil: number
-  hasSong: boolean
-}
+  id: string;
+  recipientName: string;
+  occasionLabel: string;
+  dateLabel: string;
+  daysUntil: number;
+  hasSong: boolean;
+};
 
 export function UpcomingOccasions({ occasions }: { occasions: UpcomingOccasion[] }) {
+  if (occasions.length === 0) {
+    return (
+      <Link
+        href="/dashboard/people"
+        className="flex items-center justify-center rounded-xl border border-dashed border-white/15 bg-[#1c1c1c] px-4 py-4 text-sm text-[#ccc] hover:bg-white/5 transition-colors"
+      >
+        + Schedule an occasion
+      </Link>
+    );
+  }
+
   return (
-    <Card className="bg-card border-border">
-      <CardHeader className="flex flex-row items-center justify-between pb-4">
-        <CardTitle className="text-base font-semibold text-card-foreground">Upcoming Occasions</CardTitle>
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
+    <section className="rounded-xl border border-white/10 bg-[#1c1c1c] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[13px] uppercase tracking-wider text-[#888]">
+          Upcoming Occasions
+        </h3>
+        <Link
+          href="/dashboard/people"
+          className="text-xs text-[#888] hover:text-white transition-colors"
         >
-          <Link href="/dashboard/people">
-            <CalendarDays className="size-3.5 mr-1.5" />
-            Calendar
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="px-4 pb-4 space-y-3">
-        {occasions.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-6">No upcoming occasions</p>
-        )}
-        {occasions.map((occasion) => (
+          Calendar
+        </Link>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {occasions.slice(0, 4).map((occasion) => (
           <div
             key={occasion.id}
-            className="flex items-center justify-between gap-3 p-3 rounded-lg bg-secondary/30 border border-border/50"
+            className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex items-center justify-center size-10 rounded-lg bg-primary/10 shrink-0">
-                <Gift className="size-4 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-card-foreground truncate">
-                  {occasion.recipientName}{"'s"} {occasion.occasionLabel}
-                </p>
-                <p className="text-xs text-muted-foreground">{occasion.dateLabel}</p>
-              </div>
+            <div className="min-w-0">
+              <p className="text-sm text-white font-medium truncate">
+                {occasion.recipientName}
+                {"'s"} {occasion.occasionLabel}
+              </p>
+              <p className="text-xs text-[#888] truncate">{occasion.dateLabel}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {occasion.daysUntil <= 14 && (
-                <Badge className="bg-warning/15 text-warning border-warning/30">
-                  {occasion.daysUntil}d
-                </Badge>
-              )}
-              {occasion.hasSong ? (
-                <Badge className="bg-success/15 text-success border-success/30">
-                  Song ready
-                </Badge>
-              ) : (
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs border-border text-muted-foreground hover:text-foreground hover:bg-secondary"
-                >
-                  <Link href="/create/biographer">
-                    <Plus className="size-3 mr-1" />
-                    Create
-                  </Link>
-                </Button>
-              )}
-            </div>
+
+            {occasion.hasSong ? (
+              <span className="text-[11px] text-[#ccc] border border-white/10 rounded-full px-2 py-0.5 shrink-0">
+                Song started
+              </span>
+            ) : (
+              <Link
+                href="/create/biographer"
+                className="text-xs text-[#ccc] border border-white/10 rounded-full px-3 py-1 hover:bg-white/5 transition-colors shrink-0"
+              >
+                Create
+              </Link>
+            )}
           </div>
         ))}
-      </CardContent>
-    </Card>
-  )
+      </div>
+    </section>
+  );
 }

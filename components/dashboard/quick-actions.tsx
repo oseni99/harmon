@@ -1,64 +1,53 @@
-import Link from "next/link"
-import { MessageSquare, Mic, Headphones, QrCode, ArrowRight } from "lucide-react"
+import Link from "next/link";
+import { MessageSquare, Headphones, Mic, QrCode } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const actions = [
   {
     label: "Start Biographer",
-    description: "Begin a new story session",
-    icon: MessageSquare,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
-    borderHover: "hover:border-primary/40",
     href: "/create/biographer",
-  },
-  {
-    label: "Record Dedication",
-    description: "Add a personal voice message",
-    icon: Mic,
-    color: "text-[hsl(340,80%,65%)]",
-    bgColor: "bg-[hsl(340,80%,50%,0.1)]",
-    borderHover: "hover:border-[hsl(340,80%,50%,0.4)]",
-    href: "/dashboard/dedication",
+    icon: MessageSquare,
+    variant: "primary" as const,
   },
   {
     label: "Open Studio",
-    description: "Edit lyrics & preview your song",
-    icon: Headphones,
-    color: "text-[hsl(200,80%,65%)]",
-    bgColor: "bg-[hsl(200,80%,55%,0.1)]",
-    borderHover: "hover:border-[hsl(200,80%,55%,0.4)]",
     href: "/create/studio/latest",
+    icon: Headphones,
+    variant: "secondary" as const,
+  },
+  {
+    label: "Record Dedication",
+    href: "/dashboard/dedication",
+    icon: Mic,
+    variant: "secondary" as const,
   },
   {
     label: "Generate QR",
-    description: "Create a scannable gift code",
-    icon: QrCode,
-    color: "text-[hsl(40,90%,60%)]",
-    bgColor: "bg-[hsl(40,90%,50%,0.1)]",
-    borderHover: "hover:border-[hsl(40,90%,50%,0.4)]",
     href: "/dashboard/qr-codes",
+    icon: QrCode,
+    variant: "secondary" as const,
   },
-]
+];
 
 export function QuickActions() {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {actions.map((action) => (
         <Link
           key={action.label}
           href={action.href}
-          className={`relative flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all cursor-pointer group ${action.borderHover} hover:bg-secondary/40`}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
+            action.variant === "primary"
+              ? "border-transparent bg-[#FF6B2B] text-white hover:bg-[#ff7a45]"
+              : "border-white/10 bg-[#1c1c1c] text-[#ccc] hover:bg-white/5 hover:text-white",
+          )}
         >
-          <div className={`flex items-center justify-center size-12 rounded-xl ${action.bgColor} transition-transform group-hover:scale-110`}>
-            <action.icon className={`size-5.5 ${action.color}`} />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-card-foreground">{action.label}</p>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{action.description}</p>
-          </div>
-          <ArrowRight className="size-4 text-muted-foreground/40 absolute top-5 right-5 transition-all group-hover:text-card-foreground group-hover:translate-x-0.5" />
+          <action.icon className="size-4" />
+          <span className="truncate">{action.label}</span>
         </Link>
       ))}
     </div>
-  )
+  );
 }
+

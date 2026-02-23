@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Play, Pause, MoreHorizontal, ExternalLink } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Play, Pause, Share2, Send, Loader2, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import Link from "next/link";
-import { Skeleton } from "@/components/ui/skeleton";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type SongStatus = "drafting" | "mastering" | "delivered";
 
@@ -25,60 +27,48 @@ export type DashboardSong = {
   genre: string;
   status: SongStatus;
   coverHue: number;
-  duration?: string | null;
-  audioUrl?: string | null;
+  audioUrl: string | null;
+  deliveredAt: string | null;
 };
 
-function getStatusConfig(status: SongStatus) {
-  switch (status) {
-    case "drafting":
-      return {
-        label: "Drafting",
-        className:
-          "bg-[hsl(220,10%,22%)] text-[hsl(220,10%,55%)] border-[hsl(220,10%,30%)]",
-      };
-    case "mastering":
-      return {
-        label: "Mastering",
-        className:
-          "bg-[hsl(40,90%,50%,0.15)] text-[hsl(40,90%,60%)] border-[hsl(40,90%,50%,0.3)]",
-      };
-    case "delivered":
-      return {
-        label: "Delivered",
-        className:
-          "bg-[hsl(145,80%,38%,0.2)] text-[hsl(145,80%,55%)] border-[hsl(145,80%,38%,0.35)]",
-      };
-  }
+function displayTitle(song: Pick<DashboardSong, "title" | "recipientName" | "slug">) {
+  return (
+    song.title ||
+    (song.recipientName ? `Song for ${song.recipientName}` : null) ||
+    song.slug
+  );
 }
 
 function SongCover({ hue, title }: { hue: number; title: string }) {
   return (
     <div
-      className="size-12 rounded-lg shrink-0 flex items-center justify-center text-lg font-bold"
+      className="size-11 rounded-lg shrink-0 flex items-center justify-center text-sm font-semibold"
       style={{
         background: `linear-gradient(135deg, hsl(${hue}, 60%, 25%), hsl(${hue + 30}, 50%, 15%))`,
         color: `hsl(${hue}, 70%, 75%)`,
       }}
+      aria-hidden="true"
     >
       {title.charAt(0)}
     </div>
   );
 }
 
-function SongSkeleton() {
-  return (
-    <div className="flex items-center gap-3 p-3">
-      <Skeleton className="size-12 rounded-lg shrink-0" />
-      <div className="flex-1 min-w-0 space-y-2">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-5 w-16 rounded-full" />
-        </div>
-        <Skeleton className="h-3 w-48" />
-      </div>
-    </div>
-  );
+async function copyText(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.style.position = "fixed";
+  el.style.left = "-9999px";
+  document.body.appendChild(el);
+  el.focus();
+  el.select();
+  document.execCommand("copy");
+  document.body.removeChild(el);
 }
 
 export function SongLibrary({
@@ -89,174 +79,311 @@ export function SongLibrary({
   loading?: boolean;
 }) {
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [queuedDeliveries, setQueuedDeliveries] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [confirmSong, setConfirmSong] = useState<DashboardSong | null>(null);
+  const [sending, setSending] = useState(false);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const loadedSongIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    const audio = new Audio();
+    audioRef.current = audio;
+
+    const onEnded = () => setPlayingId(null);
+    const onError = () => setPlayingId(null);
+
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
+      audio.pause();
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+      audioRef.current = null;
     };
   }, []);
 
-  const handlePlay = (song: DashboardSong) => {
+  const recentSongs = useMemo(() => songs.slice(0, 6), [songs]);
+
+  const handlePlay = async (song: DashboardSong) => {
     if (!song.audioUrl) return;
+    const audio = audioRef.current;
+    if (!audio) return;
 
     if (playingId === song.id) {
-      // Pause current song
-      audioRef.current?.pause();
+      audio.pause();
       setPlayingId(null);
       return;
     }
 
-    // Stop any currently playing song
-    if (audioRef.current) {
-      audioRef.current.pause();
+    if (loadedSongIdRef.current !== song.id) {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.src = song.audioUrl;
+      loadedSongIdRef.current = song.id;
     }
 
-    // Create and play new audio
-    const audio = new Audio(song.audioUrl);
-    audio.onended = () => setPlayingId(null);
-    audio.onerror = () => setPlayingId(null);
-    audio.play().catch(() => setPlayingId(null));
-
-    audioRef.current = audio;
-    setPlayingId(song.id);
+    try {
+      await audio.play();
+      setPlayingId(song.id);
+    } catch {
+      setPlayingId(null);
+    }
   };
-  return (
-    <Card className="bg-card border-border">
-      <CardHeader className="flex flex-row items-center justify-between pb-4">
-        <CardTitle className="text-base font-semibold text-card-foreground">
-          Song Library
-        </CardTitle>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
-          asChild
-        >
-          <Link href="/dashboard/songs">View All</Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-1 px-4 pb-4">
-        {loading && (
-          <>
-            <SongSkeleton />
-            <SongSkeleton />
-            <SongSkeleton />
-          </>
-        )}
-        {!loading && songs.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-6">
-            No songs yet
-          </p>
-        )}
-        {!loading &&
-          songs.map((song) => {
-            const statusConfig = getStatusConfig(song.status);
-            const isPlaying = playingId === song.id;
-            // Generate a display title: user title > "Song for [recipient]" > slug
-            const displayTitle =
-              song.title ||
-              (song.recipientName ? `Song for ${song.recipientName}` : null) ||
-              song.slug;
-            return (
-              <div
-                key={song.id}
-                className={`flex items-center gap-3 p-3 rounded-lg hover:bg-secondary/50 transition-colors group ${isPlaying ? "bg-secondary/30" : ""}`}
-              >
-                <SongCover hue={song.coverHue} title={displayTitle} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-card-foreground truncate">
-                      {displayTitle}
-                    </p>
-                    <Badge className={statusConfig.className}>
-                      {statusConfig.label}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    For {song.recipientName ?? "—"} &middot;{" "}
-                    {song.occasionLabel ?? "—"} &middot; {song.genre}
+
+  const handleShare = async (song: DashboardSong) => {
+    const url = `${window.location.origin}/s/${song.slug}`;
+    const title = displayTitle(song);
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+      } else {
+        await copyText(url);
+        toast.success("Link copied.");
+      }
+    } catch {
+      // User cancelled or share failed; ignore.
+    }
+  };
+
+  const renderRows = (list: DashboardSong[]) => {
+    if (loading) {
+      return (
+        <div className="px-4 py-6 text-sm text-[#888]">Loading songs…</div>
+      );
+    }
+
+    if (list.length === 0) {
+      return (
+        <div className="px-4 py-10 text-sm text-[#888] text-center">
+          No songs yet.
+        </div>
+      );
+    }
+
+    return (
+      <div className="divide-y divide-white/10">
+        {list.map((song) => {
+          const title = displayTitle(song);
+          const isDelivered = Boolean(song.deliveredAt);
+          const isPlaying = playingId === song.id;
+          const leftBar = isDelivered ? "#22C55E" : "#FF6B2B";
+          const canSend =
+            !isDelivered && Boolean(song.audioUrl) && !queuedDeliveries[song.id];
+
+          return (
+            <div
+              key={song.id}
+              className={cn(
+                "group flex items-center gap-3 px-4 py-3 min-h-[64px] border-l-2",
+                "hover:bg-white/5 transition-colors",
+                isPlaying && "bg-white/5",
+              )}
+              style={{ borderLeftColor: leftBar }}
+            >
+              <SongCover hue={song.coverHue} title={title} />
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <p className="text-[15px] text-white font-medium truncate">
+                    {title}
                   </p>
+                  {isDelivered ? (
+                    <span className="text-[11px] font-medium text-[#22C55E] border border-[#22C55E]/30 bg-[#22C55E]/10 rounded-full px-2 py-0.5 shrink-0">
+                      Delivered
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#888] border border-white/10 bg-white/5 rounded-full px-2 py-0.5 shrink-0">
+                      In progress
+                    </span>
+                  )}
                 </div>
-                {song.duration ? (
-                  <span className="text-xs text-muted-foreground font-mono hidden sm:block">
-                    {song.duration}
-                  </span>
-                ) : null}
-                <div
-                  className={`flex items-center gap-1 transition-opacity ${isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={`size-8 hover:text-foreground disabled:opacity-50 ${isPlaying ? "text-primary" : "text-muted-foreground"}`}
-                    onClick={() => handlePlay(song)}
-                    disabled={!song.audioUrl}
-                    title={
-                      !song.audioUrl ? "Audio not available yet" : undefined
-                    }
+                <p className="text-xs text-[#888] truncate mt-1">
+                  {song.recipientName ? `For ${song.recipientName}` : "—"} ·{" "}
+                  {song.occasionLabel ?? "—"} · {song.genre}
+                </p>
+              </div>
+
+              <div
+                className={cn(
+                  "flex items-center gap-2 shrink-0",
+                  "opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity",
+                )}
+              >
+                {song.audioUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => void handlePlay(song)}
+                    className={cn(
+                      "inline-flex items-center justify-center size-9 rounded-full border border-white/10 bg-white/5 text-[#ccc] hover:text-white hover:bg-white/10 transition-colors",
+                      isPlaying && "text-[#FF6B2B]",
+                    )}
+                    aria-label={isPlaying ? "Pause" : "Play"}
                   >
                     {isPlaying ? (
-                      <Pause className="size-3.5" />
+                      <Pause className="size-4" />
                     ) : (
-                      <Play className="size-3.5" />
+                      <Play className="size-4 ml-0.5" />
                     )}
-                    <span className="sr-only">
-                      {playingId === song.id ? "Pause" : "Play"} {song.title}
-                    </span>
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-muted-foreground hover:text-foreground"
-                      >
-                        <MoreHorizontal className="size-3.5" />
-                        <span className="sr-only">
-                          More options for {song.title}
-                        </span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      className="bg-popover border-border"
-                    >
-                      <DropdownMenuItem
-                        asChild
-                        className="text-popover-foreground cursor-pointer"
-                      >
-                        <Link href={`/create/studio?songId=${song.id}`}>
-                          Open in Studio
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        asChild
-                        className="text-popover-foreground cursor-pointer"
-                      >
-                        <Link href={`/s/${song.slug}`}>
-                          <ExternalLink className="size-3.5 mr-2" />
-                          View Gift Page
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        asChild
-                        className="text-popover-foreground cursor-pointer"
-                      >
-                        <Link href={`/api/songs/${song.id}/qr`}>
-                          Download QR Code
-                        </Link>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                  </button>
+                ) : null}
+
+                {isDelivered ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleShare(song)}
+                    className="inline-flex items-center justify-center size-9 rounded-full border border-white/10 bg-white/5 text-[#ccc] hover:text-white hover:bg-white/10 transition-colors"
+                    aria-label="Share"
+                  >
+                    <Share2 className="size-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSong(song)}
+                    disabled={!canSend}
+                    title={
+                      queuedDeliveries[song.id]
+                        ? "Delivery queued"
+                        : !song.audioUrl
+                          ? "Generate audio before sending"
+                          : undefined
+                    }
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
+                      canSend
+                        ? "bg-[#FF6B2B] text-white hover:bg-[#ff7a45]"
+                        : "bg-white/10 text-white/40 cursor-not-allowed",
+                    )}
+                  >
+                    {queuedDeliveries[song.id] ? (
+                      <>
+                        <Check className="size-4" />
+                        Queued
+                      </>
+                    ) : (
+                      <>
+                        <Send className="size-4" />
+                        Send
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
-            );
-          })}
-      </CardContent>
-    </Card>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <Tabs defaultValue="recent">
+        <section className="rounded-xl border border-white/10 bg-[#1c1c1c] overflow-hidden">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-white/10">
+            <h3 className="text-[13px] uppercase tracking-wider text-[#888]">
+              Song Library
+            </h3>
+            <TabsList className="bg-[#141414] border border-white/10 rounded-full p-1 h-9">
+              <TabsTrigger
+                value="recent"
+                className="rounded-full px-4 text-xs text-[#ccc] data-[state=active]:bg-[#FF6B2B]/15 data-[state=active]:text-white"
+              >
+                Recent
+              </TabsTrigger>
+              <TabsTrigger
+                value="all"
+                className="rounded-full px-4 text-xs text-[#ccc] data-[state=active]:bg-[#FF6B2B]/15 data-[state=active]:text-white"
+              >
+                View all
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="recent">{renderRows(recentSongs)}</TabsContent>
+          <TabsContent value="all">{renderRows(songs)}</TabsContent>
+        </section>
+      </Tabs>
+
+      {/* Confirmation dialog */}
+      <AlertDialog
+        open={Boolean(confirmSong)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmSong(null);
+        }}
+      >
+        <AlertDialogContent className="bg-[#1c1c1c] border border-white/10 text-white">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send this gift now?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[#ccc]">
+              This will email the recipient (and anyone who requested an unlock
+              notification) that the HarmonyGift is ready.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="text-sm text-[#ccc]">
+            <span className="text-white font-medium">
+              {confirmSong ? displayTitle(confirmSong) : ""}
+            </span>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={sending}
+              className="border-white/15 bg-transparent text-white hover:bg-white/5"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={sending || !confirmSong}
+              className="bg-[#FF6B2B] text-white hover:bg-[#ff7a45]"
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!confirmSong) return;
+
+                setSending(true);
+                try {
+                  const res = await fetch(
+                    `/api/songs/${confirmSong.id}/deliver-now`,
+                    { method: "POST" },
+                  );
+
+                  if (!res.ok) {
+                    const body = (await res.json().catch(() => null)) as
+                      | { error?: string }
+                      | null;
+                    toast.error(body?.error ?? "Failed to send.");
+                    return;
+                  }
+
+                  setQueuedDeliveries((prev) => ({
+                    ...prev,
+                    [confirmSong.id]: true,
+                  }));
+                  toast.success("Delivery queued.");
+                  setConfirmSong(null);
+                } catch {
+                  toast.error("Failed to send.");
+                } finally {
+                  setSending(false);
+                }
+              }}
+            >
+              {sending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Sending…
+                </>
+              ) : (
+                "Send"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

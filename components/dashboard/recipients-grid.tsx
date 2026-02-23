@@ -1,78 +1,89 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Plus, Music } from "lucide-react"
-import Link from "next/link"
-
-const avatarColors = [
-  "bg-primary/20 text-primary",
-  "bg-chart-2/20 text-chart-2",
-  "bg-chart-3/20 text-chart-3",
-  "bg-warning/20 text-warning",
-  "bg-success/20 text-success",
-  "bg-chart-5/20 text-chart-5",
-]
+import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 export type DashboardRecipient = {
-  id: string
-  name: string
-  relationship: string | null
-  songCount: number
-  initials: string
-  nextOccasionLabel: string | null
+  id: string;
+  name: string;
+  relationship: string | null;
+  songCount: number;
+  initials: string;
+  nextOccasionLabel: string | null;
+};
+
+function Chip({
+  name,
+  initials,
+  songCount,
+}: {
+  name: string;
+  initials: string;
+  songCount: number;
+}) {
+  return (
+    <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 shrink-0">
+      <div className="size-8 rounded-full bg-white/10 flex items-center justify-center text-xs font-semibold text-white">
+        {initials}
+      </div>
+      <p className="text-sm text-white leading-none truncate max-w-[140px]">
+        {name}
+      </p>
+      <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-[#ccc] tabular-nums">
+        {songCount}
+      </span>
+    </div>
+  );
 }
 
-export function RecipientsGrid({ recipients }: { recipients: DashboardRecipient[] }) {
+export function RecipientsGrid({
+  recipients,
+  withSeparator = false,
+  className,
+}: {
+  recipients: DashboardRecipient[];
+  withSeparator?: boolean;
+  className?: string;
+}) {
   return (
-    <Card className="bg-card border-border">
-      <CardHeader className="flex flex-row items-center justify-between pb-4">
-        <CardTitle className="text-base font-semibold text-card-foreground">Recipients</CardTitle>
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
+    <section
+      className={cn(
+        "px-4 py-4",
+        withSeparator && "border-b border-white/10",
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[13px] uppercase tracking-wider text-[#888]">
+          Recipients
+        </h3>
+        <Link
+          href="/dashboard/people"
+          className="text-xs text-[#888] hover:text-white transition-colors"
         >
-          <Link href="/dashboard/people">
-            <Plus className="size-3.5 mr-1.5" />
-            Add
+          Manage
+        </Link>
+      </div>
+
+      <div className="mt-3">
+        {recipients.length === 0 ? (
+          <Link
+            href="/dashboard/people"
+            className="flex items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/5 px-3 py-3 text-sm text-[#ccc] hover:bg-white/10 transition-colors"
+          >
+            + Add a recipient
           </Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="px-4 pb-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {recipients.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-6 col-span-2 sm:col-span-3">
-              No recipients yet
-            </p>
-          )}
-          {recipients.map((recipient, i) => (
-            <button
-              key={recipient.id}
-              className="flex flex-col items-center gap-2 p-4 rounded-xl bg-secondary/30 border border-border/50 hover:bg-secondary/60 transition-colors text-center"
-            >
-              <Avatar className="size-12">
-                <AvatarFallback className={avatarColors[i % avatarColors.length]}>
-                  {recipient.initials}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-medium text-card-foreground">{recipient.name}</p>
-                <p className="text-xs text-muted-foreground">{recipient.relationship ?? "—"}</p>
-              </div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Music className="size-3" />
-                <span>{recipient.songCount} {recipient.songCount === 1 ? "song" : "songs"}</span>
-              </div>
-              {recipient.nextOccasionLabel && (
-                <p className="text-[10px] text-primary font-medium mt-auto">
-                  {recipient.nextOccasionLabel}
-                </p>
-              )}
-            </button>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  )
+        ) : (
+          <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {recipients.map((r) => (
+              <Chip
+                key={r.id}
+                name={r.name}
+                initials={r.initials}
+                songCount={r.songCount}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }
