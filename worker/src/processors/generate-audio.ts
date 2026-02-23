@@ -629,7 +629,7 @@ async function generateMusicWithElevenLabsSDK(
   prompt: string,
   lyrics: string,
   outPath: string,
-  durationSeconds = 180,
+  durationSeconds = 120,
 ) {
   if (!workerEnv.ELEVENLABS_API_KEY) {
     throw new Error("Missing ELEVENLABS_API_KEY (required for Eleven Music).");
@@ -1267,7 +1267,7 @@ async function generateCompositionPlanViaAPI(
   genre: string,
   mood: string,
   lyrics: string | null,
-  musicLengthMs = 90000,
+  musicLengthMs = 120000,
 ): Promise<ElevenMusicCompositionPlan | null> {
   if (!workerEnv.ELEVENLABS_API_KEY) return null;
 
@@ -1396,7 +1396,7 @@ export async function processGenerateAudio(songId: string) {
       // Use the new SDK-based music generation which:
       // 1. Creates a composition plan from prompt
       // 2. Generates actual sung music (not TTS)
-      await generateMusicWithElevenLabsSDK(prompt, lyricsText, outPath, 180);
+      await generateMusicWithElevenLabsSDK(prompt, lyricsText, outPath, 120);
 
       console.log(`[Audio] ElevenLabs Music SDK succeeded for song ${songId}`);
     } catch (err) {
