@@ -629,7 +629,7 @@ async function generateMusicWithElevenLabsSDK(
   prompt: string,
   lyrics: string,
   outPath: string,
-  durationSeconds = 120,
+  durationSeconds = 90,
 ) {
   if (!workerEnv.ELEVENLABS_API_KEY) {
     throw new Error("Missing ELEVENLABS_API_KEY (required for Eleven Music).");
@@ -1267,7 +1267,7 @@ async function generateCompositionPlanViaAPI(
   genre: string,
   mood: string,
   lyrics: string | null,
-  musicLengthMs = 120000,
+  musicLengthMs = 90000,
 ): Promise<ElevenMusicCompositionPlan | null> {
   if (!workerEnv.ELEVENLABS_API_KEY) return null;
 
@@ -1396,7 +1396,7 @@ export async function processGenerateAudio(songId: string) {
       // Use the new SDK-based music generation which:
       // 1. Creates a composition plan from prompt
       // 2. Generates actual sung music (not TTS)
-      await generateMusicWithElevenLabsSDK(prompt, lyricsText, outPath, 120);
+      await generateMusicWithElevenLabsSDK(prompt, lyricsText, outPath, 90);
 
       console.log(`[Audio] ElevenLabs Music SDK succeeded for song ${songId}`);
     } catch (err) {
@@ -1538,20 +1538,20 @@ export async function processGenerateAudio(songId: string) {
   const audioUrl = `${getR2PublicUrl()}/${key}`;
   await supabaseAdmin
     .from("songs")
-    .update({ audio_url: audioUrl, status: "delivered" })
+    .update({ audio_url: audioUrl })
     .eq("id", songId);
 
   const { count } = await supabaseAdmin
     .from("activity")
     .select("id", { count: "exact", head: true })
     .eq("song_id", songId)
-    .eq("type", "song_delivered");
+    .eq("type", "audio_ready");
 
   if ((count ?? 0) === 0) {
     await supabaseAdmin.from("activity").insert({
       user_id: song.user_id,
       song_id: songId,
-      type: "song_delivered",
+      type: "audio_ready",
       metadata: { audioReadyAt: new Date().toISOString() },
     });
   }
