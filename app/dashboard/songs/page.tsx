@@ -85,9 +85,7 @@ export default async function SongsPage() {
                     <th className="text-left font-medium py-2 pr-3">Genre</th>
                     <th className="text-left font-medium py-2 pr-3">Status</th>
                     <th className="text-left font-medium py-2 pr-3">Plays</th>
-                    <th className="text-left font-medium py-2 pr-3">
-                      Created
-                    </th>
+                    <th className="text-left font-medium py-2 pr-3">Created</th>
                     <th className="text-right font-medium py-2">Actions</th>
                   </tr>
                 </thead>
@@ -99,6 +97,13 @@ export default async function SongsPage() {
                       { month: "short", day: "numeric", year: "numeric" },
                     );
                     const giftUrl = `${baseUrl}/s/${s.slug}`;
+                    // Generate display title: user title > "Song for [recipient]" > slug
+                    const displayTitle =
+                      s.title ||
+                      (s.recipientName
+                        ? `Song for ${s.recipientName}`
+                        : null) ||
+                      s.slug;
                     return (
                       <tr
                         key={s.id}
@@ -106,7 +111,7 @@ export default async function SongsPage() {
                       >
                         <td className="py-3 pr-3">
                           <p className="font-medium text-card-foreground">
-                            {s.title ?? "Untitled"}
+                            {displayTitle}
                           </p>
                           <p className="text-xs text-muted-foreground font-mono">
                             {s.slug}
@@ -175,4 +180,3 @@ export default async function SongsPage() {
     </main>
   );
 }
-

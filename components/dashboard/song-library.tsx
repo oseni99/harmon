@@ -1,9 +1,10 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Play, MoreHorizontal, ExternalLink } from "lucide-react";
+import { Play, Pause, MoreHorizontal, ExternalLink } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +26,7 @@ export type DashboardSong = {
   status: SongStatus;
   coverHue: number;
   duration?: string | null;
+  audioUrl?: string | null;
 };
 
 function getStatusConfig(status: SongStatus) {
@@ -86,6 +88,42 @@ export function SongLibrary({
   songs: DashboardSong[];
   loading?: boolean;
 }) {
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  const handlePlay = (song: DashboardSong) => {
+    if (!song.audioUrl) return;
+
+    if (playingId === song.id) {
+      // Pause current song
+      audioRef.current?.pause();
+      setPlayingId(null);
+      return;
+    }
+
+    // Stop any currently playing song
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+
+    // Create and play new audio
+    const audio = new Audio(song.audioUrl);
+    audio.onended = () => setPlayingId(null);
+    audio.onerror = () => setPlayingId(null);
+    audio.play().catch(() => setPlayingId(null));
+
+    audioRef.current = audio;
+    setPlayingId(song.id);
+  };
   return (
     <Card className="bg-card border-border">
       <CardHeader className="flex flex-row items-center justify-between pb-4">
@@ -117,19 +155,22 @@ export function SongLibrary({
         {!loading &&
           songs.map((song) => {
             const statusConfig = getStatusConfig(song.status);
+            const isPlaying = playingId === song.id;
+            // Generate a display title: user title > "Song for [recipient]" > slug
+            const displayTitle =
+              song.title ||
+              (song.recipientName ? `Song for ${song.recipientName}` : null) ||
+              song.slug;
             return (
               <div
                 key={song.id}
-                className="flex items-center gap-3 p-3 rounded-lg hover:bg-secondary/50 transition-colors group"
+                className={`flex items-center gap-3 p-3 rounded-lg hover:bg-secondary/50 transition-colors group ${isPlaying ? "bg-secondary/30" : ""}`}
               >
-                <SongCover
-                  hue={song.coverHue}
-                  title={song.title ?? "Untitled"}
-                />
+                <SongCover hue={song.coverHue} title={displayTitle} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium text-card-foreground truncate">
-                      {song.title ?? "Untitled"}
+                      {displayTitle}
                     </p>
                     <Badge className={statusConfig.className}>
                       {statusConfig.label}
@@ -145,14 +186,27 @@ export function SongLibrary({
                     {song.duration}
                   </span>
                 ) : null}
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div
+                  className={`flex items-center gap-1 transition-opacity ${isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                >
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8 text-muted-foreground hover:text-foreground"
+                    className={`size-8 hover:text-foreground disabled:opacity-50 ${isPlaying ? "text-primary" : "text-muted-foreground"}`}
+                    onClick={() => handlePlay(song)}
+                    disabled={!song.audioUrl}
+                    title={
+                      !song.audioUrl ? "Audio not available yet" : undefined
+                    }
                   >
-                    <Play className="size-3.5" />
-                    <span className="sr-only">Play {song.title}</span>
+                    {isPlaying ? (
+                      <Pause className="size-3.5" />
+                    ) : (
+                      <Play className="size-3.5" />
+                    )}
+                    <span className="sr-only">
+                      {playingId === song.id ? "Pause" : "Play"} {song.title}
+                    </span>
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>

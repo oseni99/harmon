@@ -64,7 +64,8 @@ export default async function DashboardPage() {
   try {
     overview = await getOverviewData(supabaseUserId);
   } catch (err) {
-    loadError = err instanceof Error ? err.message : "Failed to load dashboard.";
+    loadError =
+      err instanceof Error ? err.message : "Failed to load dashboard.";
   }
 
   if (!overview) {
@@ -81,7 +82,7 @@ export default async function DashboardPage() {
 
   const songsById = new Map(overview.songs.map((s) => [s.id, s]));
 
-  const songs: DashboardSong[] = overview.songs.map((s) => ({
+  const songs: DashboardSong[] = overview.songs.slice(0, 6).map((s) => ({
     id: s.id,
     slug: s.slug,
     title: s.title,
@@ -90,12 +91,15 @@ export default async function DashboardPage() {
     genre: genreLabel(s.genre),
     status: s.status,
     coverHue: hueFromId(s.id),
+    audioUrl: s.audioUrl,
   }));
 
   const now = Date.now();
   const upcomingDrops: UpcomingDrop[] = overview.songs
     .filter((s) => !!s.dropAt && new Date(s.dropAt).getTime() > now)
-    .sort((a, b) => new Date(a.dropAt!).getTime() - new Date(b.dropAt!).getTime())
+    .sort(
+      (a, b) => new Date(a.dropAt!).getTime() - new Date(b.dropAt!).getTime(),
+    )
     .slice(0, 3)
     .map((s) => ({
       id: s.id,
@@ -140,7 +144,9 @@ export default async function DashboardPage() {
     });
 
   const recipients: DashboardRecipient[] = overview.recipients.map((r) => {
-    const songCount = overview.songs.filter((s) => s.recipientId === r.id).length;
+    const songCount = overview.songs.filter(
+      (s) => s.recipientId === r.id,
+    ).length;
     const nextOccasion = overview.occasions.find((o) => o.recipientId === r.id);
     return {
       id: r.id,
@@ -206,7 +212,9 @@ export default async function DashboardPage() {
     ? {
         title: overview.nowPlaying.title,
         recipientName: overview.nowPlaying.recipientName,
-        genre: overview.nowPlaying.genre ? genreLabel(overview.nowPlaying.genre) : null,
+        genre: overview.nowPlaying.genre
+          ? genreLabel(overview.nowPlaying.genre)
+          : null,
         audioUrl: overview.nowPlaying.audioUrl,
       }
     : null;
@@ -257,4 +265,3 @@ export default async function DashboardPage() {
     </>
   );
 }
-
