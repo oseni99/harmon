@@ -28,13 +28,14 @@ type MemoryObject = {
 
 type SessionState = {
   sessionId: string | null;
+  sessionName: string | null;
   messages: ChatMessage[];
   memoryObject: MemoryObject;
   memoriesCaptured: number;
   sending: boolean;
   error: string | null;
   loading: boolean;
-  start: () => Promise<void>;
+  start: (name?: string) => Promise<void>;
   send: (message: string) => Promise<void>;
   loadSession: (id: string) => Promise<void>;
 };
@@ -57,6 +58,7 @@ export function BiographerSessionProvider({
   initialSessionId,
 }: BiographerSessionProviderProps) {
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionName, setSessionName] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [memoryObject, setMemoryObject] = useState<MemoryObject>({});
   const [memoriesCaptured, setMemoriesCaptured] = useState(0);
@@ -80,6 +82,7 @@ export function BiographerSessionProvider({
     const data = (await res.json()) as {
       session: {
         id: string;
+        name: string | null;
         finalized: boolean;
         memoriesCaptured: number;
         memoryObject: MemoryObject;
@@ -92,6 +95,7 @@ export function BiographerSessionProvider({
     };
 
     setSessionId(data.session.id);
+    setSessionName(data.session.name ?? null);
     setMemoriesCaptured(data.session.memoriesCaptured ?? 0);
     setMemoryObject(data.session.memoryObject ?? {});
     setMessages(
@@ -106,7 +110,7 @@ export function BiographerSessionProvider({
     startedRef.current = true;
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (name?: string) => {
     if (startedRef.current) return;
     startedRef.current = true;
 
@@ -114,7 +118,7 @@ export function BiographerSessionProvider({
     const res = await fetch("/api/biographer/message", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ name: name || undefined }),
     });
 
     if (!res.ok) {
@@ -131,6 +135,7 @@ export function BiographerSessionProvider({
     };
 
     setSessionId(data.sessionId);
+    setSessionName(name || null);
     setMemoriesCaptured(data.memoriesCaptured ?? 0);
     setMemoryObject(data.memoryObject ?? {});
     setMessages([
@@ -198,14 +203,14 @@ export function BiographerSessionProvider({
   useEffect(() => {
     if (initialSessionId) {
       loadSession(initialSessionId);
-    } else {
-      start();
     }
-  }, [initialSessionId, loadSession, start]);
+    // Don't auto-start - user needs to provide a name first
+  }, [initialSessionId, loadSession]);
 
   const value = useMemo<SessionState>(
     () => ({
       sessionId,
+      sessionName,
       messages,
       memoryObject,
       memoriesCaptured,
@@ -224,6 +229,7 @@ export function BiographerSessionProvider({
       messages,
       sending,
       sessionId,
+      sessionName,
       start,
       send,
       loadSession,

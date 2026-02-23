@@ -96,9 +96,11 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     sessionId?: string;
     message?: string;
+    name?: string;
   };
   const sessionId = body.sessionId?.trim();
   const message = body.message?.trim();
+  const sessionName = body.name?.trim() || null;
 
   if (!sessionId) {
     const now = new Date().toISOString();
@@ -110,6 +112,7 @@ export async function POST(req: Request) {
       .from("biographer_sessions")
       .insert({
         user_id: supabaseUserId,
+        name: sessionName,
         messages: starterMessages,
         memory_object: {},
         memories_captured: 0,

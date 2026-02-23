@@ -17,7 +17,7 @@ export async function GET(
   const { data: session, error } = await admin
     .from("biographer_sessions")
     .select(
-      "id,finalized,memories_captured,memory_object,messages,created_at,updated_at",
+      "id,name,finalized,memories_captured,memory_object,messages,created_at,updated_at",
     )
     .eq("id", id)
     .eq("user_id", supabaseUserId)
@@ -30,6 +30,7 @@ export async function GET(
   return json({
     session: {
       id: session.id,
+      name: session.name,
       finalized: session.finalized,
       memoriesCaptured: session.memories_captured,
       memoryObject: session.memory_object ?? {},

@@ -22,6 +22,7 @@ import { useBiographerSession } from "./session-context";
 
 type SessionSummary = {
   id: string;
+  name: string | null;
   finalized: boolean;
   memoriesCaptured: number;
   recipientName: string | null;
@@ -133,7 +134,7 @@ export function BiographerSessionPicker() {
                 <div className="flex items-center gap-2 w-full">
                   <MessageSquare className="size-3 text-muted-foreground shrink-0" />
                   <span className="font-medium truncate flex-1">
-                    {s.recipientName || "Untitled"}
+                    {s.name || s.recipientName || "Untitled"}
                     {s.occasionLabel && (
                       <span className="text-muted-foreground font-normal">
                         {" "}

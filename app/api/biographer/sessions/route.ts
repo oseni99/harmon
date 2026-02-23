@@ -13,7 +13,7 @@ export async function GET() {
   const { data: sessions, error } = await admin
     .from("biographer_sessions")
     .select(
-      "id,finalized,memories_captured,memory_object,created_at,updated_at",
+      "id,name,finalized,memories_captured,memory_object,created_at,updated_at",
     )
     .eq("user_id", supabaseUserId)
     .order("updated_at", { ascending: false })
@@ -30,6 +30,7 @@ export async function GET() {
     const mem = s.memory_object as any;
     return {
       id: s.id,
+      name: s.name,
       finalized: s.finalized,
       memoriesCaptured: s.memories_captured,
       recipientName: mem?.recipientName || mem?.recipient?.name || null,
