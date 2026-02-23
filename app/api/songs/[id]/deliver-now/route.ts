@@ -12,11 +12,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const { data: song, error: songErr } = await admin
     .from('songs')
-    .select('id')
+    .select('id,audio_url,delivered_at')
     .eq('id', id)
     .eq('user_id', supabaseUserId)
     .single()
   if (songErr || !song) return jsonError('Song not found.', 404)
+  if (song.delivered_at) return json({ ok: true })
+  if (!song.audio_url) return jsonError('Song audio is not ready yet.', 400)
 
   try {
     const queue = getHarmonyQueue()

@@ -116,8 +116,8 @@ export async function POST(
     lyricsText,
   );
 
-  // Default song length: 120 seconds (2 minutes)
-  const musicLengthMs = 120000;
+  // Default song length: 90 seconds (1:30) - optimized for credits
+  const musicLengthMs = 90000;
 
   try {
     // Call ElevenLabs Composition Plan API

@@ -30,22 +30,22 @@ export async function processDeliverSong(songId: string) {
   if (song.delivered_at) return
 
   const deliveredAt = new Date().toISOString()
-  await supabaseAdmin.from('songs').update({ status: 'delivered', delivered_at: deliveredAt }).eq('id', songId)
+  const { data: updated, error: updateErr } = await supabaseAdmin
+    .from('songs')
+    .update({ status: 'delivered', delivered_at: deliveredAt })
+    .eq('id', songId)
+    .is('delivered_at', null)
+    .select('id')
 
-  const { count } = await supabaseAdmin
-    .from('activity')
-    .select('id', { count: 'exact', head: true })
-    .eq('song_id', songId)
-    .eq('type', 'song_delivered')
+  if (updateErr) throw new Error('Failed to mark song delivered.')
+  if (!updated || updated.length === 0) return
 
-  if ((count ?? 0) === 0) {
-    await supabaseAdmin.from('activity').insert({
-      user_id: song.user_id,
-      song_id: songId,
-      type: 'song_delivered',
-      metadata: { deliveredAt },
-    })
-  }
+  await supabaseAdmin.from('activity').insert({
+    user_id: song.user_id,
+    song_id: songId,
+    type: 'song_delivered',
+    metadata: { deliveredAt },
+  })
 
   const link = `${workerEnv.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/s/${song.slug}`
   const subject = `Your HarmonyGift is ready`
